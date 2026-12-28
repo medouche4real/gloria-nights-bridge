@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#050810" />
+    <meta
+      name="description"
+      content="Night drive on an endless illuminated bridge. Weave through traffic, alone or with friends, right in your browser."
+    />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <title>Gloria Nights — Endless Night Bridge</title>
+  </head>
+  <body class="loading screen-intro">
+    <!-- Full-viewport Three.js WebGL canvas -->
+    <canvas id="scene" aria-label="Endless night bridge 3D driving canvas"></canvas>
+
+    <!-- Initial Loading Overlay -->
+    <div id="load" role="status" aria-live="polite">
+      <div id="brand" aria-label="Gloria Nights">
+        <span class="brand-gloria">Gl<span class="brand-o" aria-hidden="true">o</span>ria</span>
+        <span class="brand-nights">Nights</span>
+      </div>
+
+      <div class="load-footer">
+        <div class="plate">
+          <div class="plate-make">Mercedes-AMG</div>
+          <div class="plate-model">G63</div>
+          <div class="plate-spec">V8, 585 hp, all-wheel drive</div>
+        </div>
+        <div class="load-bar-track" aria-hidden="true">
+          <div id="loadBar"></div>
+        </div>
+        <div id="loadText">Initializing night bridge…</div>
+      </div>
+    </div>
+
+    <!-- =================================================
+         TITLE SCREEN (#intro) — Live 3D Hero Camera
+         ================================================= -->
+    <section id="intro" aria-label="Gloria Nights title screen">
+      <!-- Top-Left Language Pill Switcher -->
+      <div class="langs" role="group" aria-label="Language">
+        <button type="button" class="lang-pill active" data-lang="en">
+          <span class="lang-flag" aria-hidden="true">🇬🇧</span>
+          <span>English</span>
+        </button>
+        <button type="button" class="lang-pill" data-lang="ar">
+          <span class="lang-flag" aria-hidden="true">🇸🇦</span>
+          <span>العربية</span>
+        </button>
+        <button type="button" class="lang-pill" data-lang="tr">
+          <span class="lang-flag" aria-hidden="true">🇹🇷</span>
+          <span>Türkçe</span>
+        </button>
+      </div>
+
+      <!-- Top-Right Title Screen Clean White Outline Icons (5 icons) -->
+      <nav class="icon-bar intro-bar" aria-label="Title screen tools">
+        <button type="button" class="ghost-icon-btn" id="introCamBtn" aria-label="Camera" data-tip="Camera · C">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h2l1.4-2h4.2l1.4 2h2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z" />
+            <circle cx="12" cy="12.5" r="3.2" />
+          </svg>
+        </button>
+        <button type="button" class="ghost-icon-btn" id="introResetBtn" aria-label="Reset" data-tip="Reset · R">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.7" />
+            <path d="M4 4v4.7h4.7" />
+          </svg>
+        </button>
+        <button type="button" class="ghost-icon-btn" id="introBattlesBtn" aria-label="Battles" data-tip="Battles">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 4v16" />
+            <path d="M5 5h11l-2.2 4 2.2 4H5" />
+          </svg>
+        </button>
+        <button type="button" class="ghost-icon-btn" id="introFriendsBtn" aria-label="Friends" data-tip="Friends">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="9" cy="8.5" r="3" />
+            <path d="M3.5 19a5.5 5.5 0 0 1 11 0" />
+            <circle cx="16.5" cy="9.5" r="2.3" />
+            <path d="M15.5 19a4.5 4.5 0 0 1 5.5-4.3" />
+          </svg>
+        </button>
+        <button type="button" class="ghost-icon-btn" id="introSettingsBtn" aria-label="Settings" data-tip="Settings · M">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 8h10M18 8h2M4 16h4M12 16h8" />
+            <circle cx="16" cy="8" r="2" />
+            <circle cx="10" cy="16" r="2" />
+          </svg>
+        </button>
+      </nav>
+
+      <!-- Left Title Stack -->
+      <div class="intro-stack">
+        <div class="intro-car">
+          <div class="intro-make" id="plateMake">Mercedes-AMG</div>
+          <h1 class="intro-model" id="plateModel">G63</h1>
+          <div class="intro-spec" id="plateSpec">V8, 585 hp, all-wheel drive</div>
+        </div>
+
+        <div id="modes" class="mode-tabs" role="tablist" aria-label="Driving mode">
+          <button type="button" class="mode-tab active" role="tab" aria-selected="true" data-mode="weave" id="tabWeave">
+            Weave
+          </button>
+          <button type="button" class="mode-tab" role="tab" aria-selected="false" data-mode="drift" id="tabDrift">
+            Drift
+          </button>
+        </div>
+
+        <div class="intro-actions">
+          <button type="button" class="btn-primary" id="btnPlayOnline">Play online</button>
+          <button type="button" class="btn-glass" id="btnSolo">Solo</button>
+          <button type="button" class="btn-glass" id="btnLobby">Choose a lobby</button>
+          <button type="button" class="btn-glass" id="btnChangeCar">Change car</button>
+          <a
+            class="btn-discord"
+            id="btnDiscord"
+            href="https://discord.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Discord community"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M19.8 5.4A16.5 16.5 0 0 0 15.7 4a11 11 0 0 0-.5 1.1 15.2 15.2 0 0 0-6.4 0A11 11 0 0 0 8.3 4a16.5 16.5 0 0 0-4.1 1.4C1.6 9.3.9 13.1 1.2 16.8a16.7 16.7 0 0 0 5 2.5c.4-.5.8-1.1 1.1-1.7-.6-.2-1.2-.5-1.7-.8l.4-.3c3.3 1.5 6.9 1.5 10.1 0l.4.3c-.6.3-1.1.6-1.7.8.3.6.7 1.2 1.1 1.7a16.6 16.6 0 0 0 5-2.5c.4-4.3-.7-8.1-2.1-11.4ZM8.6 14.5c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.8 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"
+              />
+            </svg>
+          </a>
+        </div>
+
+        <div class="intro-legal" aria-hidden="true">
+          <span>Privacy</span>
+          <span>Cookies</span>
+        </div>
+      </div>
+
+      <!-- Lightweight Lobby Picker Popover inside Title Screen -->
+      <div id="lobbyPicker" class="lobby-picker" hidden>
+        <div class="lobby-head">
+          <span>Active Lobbies</span>
+          <button type="button" id="closeLobbyPicker" aria-label="Close lobbies">✕</button>
+        </div>
+        <button type="button" class="lobby-row" data-lobby="Midnight Bay Bridge #1">
+          <span>Midnight Bay Bridge #1</span>
+          <span class="lobby-meta">7/12 · Weave</span>
+        </button>
+        <button type="button" class="lobby-row" data-lobby="Coastal Expressway #2">
+          <span>Coastal Expressway #2</span>
+          <span class="lobby-meta">5/12 · Weave</span>
+        </button>
+        <button type="button" class="lobby-row" data-lobby="Hairpin Drift Club">
+          <span>Hairpin Drift Club</span>
+          <span class="lobby-meta">4/12 · Drift</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- =================================================
+         ACTIVE GAMEPLAY HUD (Minimalist, No Heavy Boxes)
+         ================================================= -->
+
+    <!-- Top-Left Transparent Leaderboard / Player List -->
+    <aside id="leaderboard" class="gameplay-only" aria-label="Drivers leaderboard">
+      <ul id="leaderboardList" class="lb-list"></ul>
+    </aside>
+
+    <!-- Top-Center Minimalist Overtake Score, Hint & Floating Callouts -->
+    <header id="topCenter" class="gameplay-only">
+      <div class="top-score-line">
+        <span id="scoreNow" class="top-score-num tabular">0</span>
+        <span id="overtakeHint" class="top-score-hint">Overtake closer and from both sides</span>
+      </div>
+      <div id="nearMissPop" class="floating-overtake" aria-live="polite"></div>
+      <div id="status" class="floating-toast" role="status" aria-live="polite"></div>
+      <div id="notes" aria-live="polite" aria-atomic="true"></div>
+    </header>
+
+    <!-- Top-Right Gameplay Bar: Exactly 4 Clean White Outline Icons -->
+    <nav id="bar" class="icon-bar gameplay-only" aria-label="Driving controls">
+      <button
+        type="button"
+        id="chatButton"
+        class="ghost-icon-btn"
+        aria-label="Chat"
+        aria-keyshortcuts="Enter"
+        data-tip="Chat · Enter"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 5.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10l-4.5 3v-3H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z" />
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        id="viewButton"
+        class="ghost-icon-btn"
+        aria-label="Camera"
+        aria-keyshortcuts="C"
+        data-tip="Camera · C"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h2l1.4-2h4.2l1.4 2h2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z" />
+          <circle cx="12" cy="12.5" r="3.2" />
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        id="resetButton"
+        class="ghost-icon-btn"
+        aria-label="Reset"
+        aria-keyshortcuts="R"
+        data-tip="Reset · R"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.7" />
+          <path d="M4 4v4.7h4.7" />
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        id="openMenu"
+        class="ghost-icon-btn"
+        aria-label="Settings"
+        aria-keyshortcuts="M"
+        aria-expanded="false"
+        aria-controls="menuDrawer"
+        data-tip="Settings · M"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 8h10M18 8h2M4 16h4M12 16h8" />
+          <circle cx="16" cy="8" r="2" />
+          <circle cx="10" cy="16" r="2" />
+        </svg>
+      </button>
+    </nav>
+
+    <!-- Minimal Transparent Chat Overlay (toggled by Chat icon or Enter) -->
+    <div id="chatOverlay" class="chat-overlay gameplay-only" hidden>
+      <div id="chatLines" class="chat-lines"></div>
+      <form id="chatForm" class="chat-form">
+        <input id="chatInput" type="text" maxlength="80" placeholder="Say something…" autocomplete="off" />
+      </form>
+    </div>
+
+    <!-- Bottom-Center Minimalist Telemetry (under the G63 rear bumper, no box) -->
+    <section id="hud" class="gameplay-only" aria-label="Vehicle telemetry">
+      <button type="button" id="ignite" class="ignite-pill">
+        <span id="igniteLabel">Start engine</span>
+        <kbd>I</kbd>
+      </button>
+
+      <div class="hud-cluster">
+        <div id="dial" role="meter" aria-label="Revs" aria-valuemin="0" aria-valuemax="7000" aria-valuenow="0">
+          <svg viewBox="0 0 72 72" width="52" height="52" aria-hidden="true">
+            <circle
+              class="dial-track"
+              cx="36"
+              cy="36"
+              r="30"
+              stroke-dasharray="141.37 188.5"
+              transform="rotate(135 36 36)"
+            />
+            <circle
+              class="dial-redline"
+              cx="36"
+              cy="36"
+              r="30"
+              stroke-dasharray="24 188.5"
+              stroke-dashoffset="-117.37"
+              transform="rotate(135 36 36)"
+            />
+            <circle
+              id="dialArc"
+              class="dial-arc"
+              cx="36"
+              cy="36"
+              r="30"
+              stroke-dasharray="0 188.5"
+              transform="rotate(135 36 36)"
+            />
+            <circle id="dialShiftRing" class="dial-shift-ring" cx="36" cy="36" r="34" />
+          </svg>
+          <div id="gear" aria-label="Current gear">P</div>
+        </div>
+
+        <div id="speed" class="tabular">
+          <span id="speedValue">0</span>
+          <span class="speed-unit">km/h</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Portrait Rotate-Phone Prompt -->
+    <div id="turnPhone" role="dialog" aria-label="Rotate device to landscape">
+      <svg class="turn-icon" viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="20" y="10" width="24" height="44" rx="4" />
+        <line x1="29" y1="48" x2="35" y2="48" />
+        <path d="M50 22a16 16 0 0 1 2 18" />
+        <path d="M55 36l-3 5-5-2" />
+      </svg>
+      <p>Rotate your phone to landscape to drive</p>
+    </div>
+
+    <!-- Mobile Landscape Touch Controls -->
+    <div id="touch" class="gameplay-only" aria-label="Touch driving controls">
+      <!-- Bottom-Left Steering -->
+      <div class="touch-steer-zone">
+        <div id="steerArrows" class="steer-arrows">
+          <button type="button" id="btnSteerLeft" class="touch-arrow-btn" aria-label="Steer left">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+          </button>
+          <button type="button" id="btnSteerRight" class="touch-arrow-btn" aria-label="Steer right">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+          </button>
+        </div>
+
+        <div id="steerWheelWrap" class="steer-wheel-wrap" hidden>
+          <div id="steerWheel" class="steer-wheel" role="slider" aria-label="Steering wheel" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="50" r="42" stroke-width="8" />
+              <circle cx="50" cy="50" r="10" stroke-width="4" />
+              <line x1="12" y1="50" x2="40" y2="50" stroke-width="6" />
+              <line x1="60" y1="50" x2="88" y2="50" stroke-width="6" />
+              <line x1="50" y1="60" x2="50" y2="88" stroke-width="6" />
+              <line x1="50" y1="6" x2="50" y2="16" stroke="#ff473a" stroke-width="4" />
+            </svg>
+          </div>
+        </div>
+
+        <div id="steerSliderWrap" class="steer-slider-wrap" hidden>
+          <div id="steerSliderTrack" class="steer-slider-track" role="slider" aria-label="Steering slider" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
+            <div class="steer-slider-center"></div>
+            <div id="steerSliderKnob" class="steer-slider-knob"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom-Right Realistic Slatted Pedals + Circular ((P)) Handbrake -->
+      <div class="touch-pedals">
+        <div class="pedal-left-col">
+          <button type="button" id="handPedal" class="pedal-hand-circle" aria-label="Handbrake">
+            <svg viewBox="0 0 44 44" aria-hidden="true">
+              <circle cx="22" cy="22" r="10" />
+              <path d="M9.5 14.5a14.5 14.5 0 0 0 0 15" />
+              <path d="M34.5 14.5a14.5 14.5 0 0 1 0 15" />
+              <text x="22" y="26" text-anchor="middle" class="p-glyph">P</text>
+            </svg>
+          </button>
+
+          <button type="button" id="brakePedal" class="pedal-slat pedal-brake-slat" aria-label="Brake or reverse">
+            <svg viewBox="0 0 88 76" aria-hidden="true">
+              <rect x="2" y="2" width="84" height="72" rx="14" class="pedal-plate" />
+              <rect x="13" y="13" width="6" height="50" rx="3" class="pedal-slot" />
+              <rect x="24" y="13" width="6" height="50" rx="3" class="pedal-slot" />
+              <rect x="35" y="13" width="6" height="50" rx="3" class="pedal-slot" />
+              <rect x="46" y="13" width="6" height="50" rx="3" class="pedal-slot" />
+              <rect x="57" y="13" width="6" height="50" rx="3" class="pedal-slot" />
+              <rect x="68" y="13" width="6" height="50" rx="3" class="pedal-slot" />
+            </svg>
+          </button>
+        </div>
+
+        <button type="button" id="gasPedal" class="pedal-slat pedal-gas-slat" aria-label="Throttle">
+          <svg viewBox="0 0 60 132" aria-hidden="true">
+            <path d="M12 2h36a10 10 0 0 1 10 10l-4 108a10 10 0 0 1-10 10H16a10 10 0 0 1-10-10L2 12A10 10 0 0 1 12 2Z" class="pedal-plate" />
+            <rect x="12" y="14" width="36" height="7" rx="3.5" class="pedal-slot" />
+            <rect x="12.5" y="29" width="35" height="7" rx="3.5" class="pedal-slot" />
+            <rect x="13" y="44" width="34" height="7" rx="3.5" class="pedal-slot" />
+            <rect x="13.5" y="59" width="33" height="7" rx="3.5" class="pedal-slot" />
+            <rect x="14" y="74" width="32" height="7" rx="3.5" class="pedal-slot" />
+            <rect x="14.5" y="89" width="31" height="7" rx="3.5" class="pedal-slot" />
+            <rect x="15" y="104" width="30" height="7" rx="3.5" class="pedal-slot" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Settings & Garage Slide-Over Drawer (Native <dialog> + scroll-snap) -->
+    <dialog class="Drawer" id="menuDrawer" aria-label="Vehicle and driving settings">
+      <div class="Drawer-scroller">
+        <div class="Drawer-spacer" aria-hidden="true"></div>
+        <aside class="Drawer-sheet">
+          <header class="drawer-header">
+            <div>
+              <div class="drawer-eyebrow">GARAGE &amp; SETTINGS</div>
+              <h2 class="drawer-title">Gloria Nights</h2>
+            </div>
+            <button type="button" id="drawerClose" class="drawer-close" aria-label="Close settings" autofocus>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </header>
+
+          <div class="drawer-body">
+            <!-- Quick Actions -->
+            <section class="drawer-section">
+              <h3>Quick Controls</h3>
+              <div class="seg-group">
+                <button type="button" class="seg-btn" id="drawerEngineBtn">Engine (I)</button>
+                <button type="button" class="seg-btn" id="drawerLightsBtn">Lights: LOW (L)</button>
+                <button type="button" class="seg-btn" id="drawerFullscreenBtn">Fullscreen (F)</button>
+              </div>
+              <button type="button" class="btn-outline-full" id="drawerReturnTitleBtn">Return to Title Screen</button>
+            </section>
+
+            <!-- Driver Nickname -->
+            <section class="drawer-section">
+              <h3>Driver Name</h3>
+              <input id="nickInput" class="text-input" type="text" maxlength="16" value="Heyyyy" aria-label="Driver nickname" />
+            </section>
+
+            <!-- Paint Swatches -->
+            <section class="drawer-section">
+              <h3>G63 Paint Finish</h3>
+              <div id="paintSwatches" class="swatches" role="radiogroup" aria-label="Vehicle paint finish"></div>
+            </section>
+
+            <!-- Performance & Audio -->
+            <section class="drawer-section">
+              <h3>Drivetrain &amp; Sound</h3>
+              <label class="toggle-row" for="toggleSport">
+                <input type="checkbox" id="toggleSport" class="brand-checkbox" />
+                <span>Sport Mode (6600 RPM shifts, sharper AWD)</span>
+              </label>
+              <label class="range-row" for="volumeSlider">
+                <div class="range-head">
+                  <span>V8 Engine &amp; Bridge Audio</span>
+                  <span id="volumeValue" class="tabular">65%</span>
+                </div>
+                <input type="range" id="volumeSlider" min="0" max="100" value="65" />
+              </label>
+            </section>
+
+            <!-- Atmosphere -->
+            <section class="drawer-section">
+              <h3>Atmosphere</h3>
+              <div class="seg-group" id="lookGroup" role="radiogroup" aria-label="Visual look">
+                <button type="button" class="seg-btn active" data-look="gloria">Gloria</button>
+                <button type="button" class="seg-btn" data-look="neon">Neon</button>
+                <button type="button" class="seg-btn" data-look="cold">Cold</button>
+                <button type="button" class="seg-btn" data-look="mono">Mono</button>
+              </div>
+              <div class="seg-group" id="weatherGroup" role="radiogroup" aria-label="Weather">
+                <button type="button" class="seg-btn active" data-weather="clear">Clear</button>
+                <button type="button" class="seg-btn" data-weather="drizzle">Drizzle</button>
+                <button type="button" class="seg-btn" data-weather="fog">Fog</button>
+              </div>
+            </section>
+
+            <!-- Touch Controls -->
+            <section class="drawer-section">
+              <h3>Touch Steering</h3>
+              <div class="seg-group" id="steerModeGroup" role="radiogroup" aria-label="Touch steering mode">
+                <button type="button" class="seg-btn active" data-steer="arrows">Arrows</button>
+                <button type="button" class="seg-btn" data-steer="wheel">Wheel</button>
+                <button type="button" class="seg-btn" data-steer="slider">Slider</button>
+              </div>
+              <label class="toggle-row" for="toggleMirror">
+                <input type="checkbox" id="toggleMirror" class="brand-checkbox" />
+                <span>Mirror touch layout (pedals left)</span>
+              </label>
+              <label class="toggle-row" for="toggleForceTouch">
+                <input type="checkbox" id="toggleForceTouch" class="brand-checkbox" />
+                <span>Show touch controls on desktop</span>
+              </label>
+            </section>
+
+            <!-- Keyboard Legend -->
+            <section class="drawer-section">
+              <h3>Keyboard Shortcuts</h3>
+              <dl class="controls-grid">
+                <div><dt><kbd>W</kbd> / <kbd>↑</kbd></dt><dd>Throttle</dd></div>
+                <div><dt><kbd>S</kbd> / <kbd>↓</kbd></dt><dd>Brake / Reverse</dd></div>
+                <div><dt><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></dt><dd>Steer</dd></div>
+                <div><dt><kbd>Space</kbd></dt><dd>Handbrake</dd></div>
+                <div><dt><kbd>I</kbd></dt><dd>Start / Stop Engine</dd></div>
+                <div><dt><kbd>C</kbd></dt><dd>Camera View</dd></div>
+                <div><dt><kbd>L</kbd></dt><dd>Headlights</dd></div>
+                <div><dt><kbd>T</kbd></dt><dd>Sport Mode</dd></div>
+                <div><dt><kbd>R</kbd></dt><dd>Reset</dd></div>
+                <div><dt><kbd>F</kbd></dt><dd>Fullscreen</dd></div>
+                <div><dt><kbd>M</kbd></dt><dd>Settings Drawer</dd></div>
+              </dl>
+            </section>
+          </div>
+        </aside>
+      </div>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

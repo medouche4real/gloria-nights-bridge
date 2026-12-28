@@ -1,0 +1,9 @@
+{
+  "name": "Gloria Nights",
+  "short_name": "Gloria Nights",
+  "description": "Night drive on an endless illuminated bridge. Weave through traffic right in your browser.",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#07080a",
+  "theme_color": "#07080a"
+}
