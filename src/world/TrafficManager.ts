@@ -20,24 +20,27 @@ export interface TrafficCar {
   ghostTimer: number;
 }
 
-type TrafficStyle = 'sedan' | 'van' | 'boxTruck' | 'coupe';
+type TrafficStyle = 'van' | 'sedan' | 'suv' | 'boxTruck' | 'coupe';
 
 const TRAFFIC_COLORS = [
-  0xd4d8de, // Silver/white delivery van
-  0x222731, // Dark charcoal sedan
-  0xc93545, // Red sporty hatchback/coupe (visible in gameplay screenshots)
-  0xe4e6ea, // White box truck / cargo
-  0x2c3645, // Midnight blue sedan
-  0x8f96a2, // Metallic silver van
-  0x181b21, // Obsidian coupe
-  0x48505c, // Slate sedan
+  0xd5dae2, // Silver/white Sprinter van
+  0x222732, // Dark charcoal sedan
+  0xc93545, // Red sporty coupe
+  0x2d3848, // Midnight metallic SUV
+  0xe4e7ec, // White commercial box truck
+  0x969eab, // Metallic silver van/sedan
+  0x171b22, // Obsidian SUV
+  0x3b4554, // Steel grey sedan
+  0xdbe0e8, // Pearl white hatchback/coupe
+  0x2a2422, // Dark bronze SUV
 ];
 
-const TRAFFIC_COUNT = 16;
+const TRAFFIC_COUNT = 22;
 
 /**
- * Multi-lane AI traffic pool featuring delivery vans, box trucks, sedans, and coupes,
- * with headlights, taillights, safe lane-weaving gaps, and collision ghosting recovery.
+ * Multi-lane AI traffic pool featuring delivery vans, sedans, SUVs, box trucks, and coupes.
+ * Spawns early across all lanes so the highway immediately feels alive while preserving
+ * clean weaving gaps and semi-transparent collision ghosting recovery.
  */
 export class TrafficManager {
   private readonly scene: THREE.Scene;
@@ -56,7 +59,7 @@ export class TrafficManager {
     this.scene = scene;
     this.road = road;
 
-    const styles: TrafficStyle[] = ['van', 'sedan', 'boxTruck', 'coupe'];
+    const styles: TrafficStyle[] = ['van', 'sedan', 'suv', 'coupe', 'boxTruck'];
     for (let i = 0; i < TRAFFIC_COUNT; i++) {
       const style = styles[i % styles.length]!;
       const color = TRAFFIC_COLORS[i % TRAFFIC_COLORS.length]!;
@@ -81,7 +84,8 @@ export class TrafficManager {
       });
     }
 
-    this.reset(0);
+    // Start traffic visibly ahead from the very first frame (player starts at s = 18)
+    this.reset(18);
   }
 
   private buildTrafficMesh(
@@ -91,22 +95,22 @@ export class TrafficManager {
     const group = new THREE.Group();
     const paintMat = new THREE.MeshStandardMaterial({
       color: style === 'boxTruck' ? 0xdce0e6 : colorHex,
-      roughness: style === 'boxTruck' || style === 'van' ? 0.42 : 0.3,
-      metalness: style === 'boxTruck' ? 0.25 : 0.56,
+      roughness: style === 'boxTruck' || style === 'van' ? 0.42 : 0.28,
+      metalness: style === 'boxTruck' ? 0.22 : 0.58,
       transparent: false,
       opacity: 1,
     });
     const cabMat = new THREE.MeshStandardMaterial({
       color: colorHex,
-      roughness: 0.38,
-      metalness: 0.45,
+      roughness: 0.36,
+      metalness: 0.48,
       transparent: false,
       opacity: 1,
     });
     const glassMat = new THREE.MeshStandardMaterial({
-      color: 0x0a0e16,
-      roughness: 0.14,
-      metalness: 0.4,
+      color: 0x090d16,
+      roughness: 0.12,
+      metalness: 0.42,
       transparent: false,
       opacity: 1,
     });
@@ -117,12 +121,12 @@ export class TrafficManager {
       opacity: 1,
     });
     const headlightMat = new THREE.MeshBasicMaterial({
-      color: 0xfff3d8,
+      color: 0xfff4dc,
       transparent: false,
       opacity: 1,
     });
     const taillightMat = new THREE.MeshBasicMaterial({
-      color: 0xff1e1e,
+      color: 0xff1e1c,
       transparent: false,
       opacity: 1,
     });
@@ -133,7 +137,6 @@ export class TrafficManager {
     let halfLength = 2.22;
 
     if (style === 'boxTruck') {
-      // Distinct commercial box truck: tall cargo box + forward cab + top clearance lamps
       halfWidth = 1.12;
       halfLength = 3.25;
 
@@ -170,61 +173,94 @@ export class TrafficManager {
         tl.position.set(sx * 0.78, 0.76, 3.15);
         group.add(tl);
 
-        // Top red rear clearance marker lamps on cargo box
         const marker = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.05), taillightMat);
         marker.position.set(sx * 0.96, 2.94, 3.14);
         group.add(marker);
       }
     } else if (style === 'van') {
-      // Tall European Sprinter-style delivery van (matching photo-1.png)
       halfWidth = 1.02;
-      halfLength = 2.8;
+      halfLength = 2.78;
 
-      const body = new THREE.Mesh(new THREE.BoxGeometry(2.04, 1.98, 5.45), paintMat);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.04, 1.98, 5.4), paintMat);
       body.position.set(0, 1.42, 0.08);
       group.add(body);
 
       const hood = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.72, 0.95), paintMat);
-      hood.position.set(0, 0.88, -2.35);
+      hood.position.set(0, 0.88, -2.32);
       group.add(hood);
 
       const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.74, 0.06), glassMat);
-      windshield.position.set(0, 1.68, -2.65);
+      windshield.position.set(0, 1.68, -2.62);
       windshield.rotation.x = 0.26;
       group.add(windshield);
 
-      // Rear split cargo door seam
       const seam = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.84, 0.03), wheelMat);
-      seam.position.set(0, 1.38, 2.81);
+      seam.position.set(0, 1.38, 2.79);
       group.add(seam);
 
       const wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.25, 12);
       wheelGeo.rotateZ(Math.PI / 2);
       for (const sx of [-1, 1] as const) {
-        for (const sz of [-1.75, 1.72] as const) {
+        for (const sz of [-1.72, 1.7] as const) {
           const w = new THREE.Mesh(wheelGeo, wheelMat);
           w.position.set(sx * 0.96, 0.38, sz);
           group.add(w);
         }
 
         const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.06), headlightMat);
-        hl.position.set(sx * 0.74, 0.82, -2.84);
+        hl.position.set(sx * 0.74, 0.82, -2.81);
         group.add(hl);
 
-        // Tall vertical Sprinter-style rear taillights
         const tl = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.62, 0.06), taillightMat);
-        tl.position.set(sx * 0.9, 1.02, 2.81);
+        tl.position.set(sx * 0.9, 1.02, 2.79);
         group.add(tl);
       }
+    } else if (style === 'suv') {
+      // Modern crossover / luxury traffic SUV
+      halfWidth = 0.98;
+      halfLength = 2.38;
+
+      const lower = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.74, 4.74), paintMat);
+      lower.position.set(0, 0.76, 0);
+      group.add(lower);
+
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.62, 2.72), paintMat);
+      cabin.position.set(0, 1.42, 0.36);
+      group.add(cabin);
+
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(1.77, 0.46, 2.34), glassMat);
+      glass.position.set(0, 1.44, 0.36);
+      group.add(glass);
+
+      const wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.26, 12);
+      wheelGeo.rotateZ(Math.PI / 2);
+      for (const sx of [-1, 1] as const) {
+        for (const sz of [-1.46, 1.46] as const) {
+          const w = new THREE.Mesh(wheelGeo, wheelMat);
+          w.position.set(sx * 0.94, 0.38, sz);
+          group.add(w);
+        }
+
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.13, 0.06), headlightMat);
+        hl.position.set(sx * 0.68, 0.82, -2.38);
+        group.add(hl);
+
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.13, 0.06), taillightMat);
+        tl.position.set(sx * 0.68, 0.88, 2.38);
+        group.add(tl);
+      }
+
+      const lightBar = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.048, 0.05), taillightMat);
+      lightBar.position.set(0, 0.88, 2.385);
+      group.add(lightBar);
     } else {
-      // Sleek sedan or sporty coupe
       const isCoupe = style === 'coupe';
       const bodyW = isCoupe ? 1.88 : 1.84;
       const bodyH = isCoupe ? 0.54 : 0.62;
-      const bodyL = isCoupe ? 4.38 : 4.5;
+      const bodyL = isCoupe ? 4.38 : 4.52;
       const cabinW = isCoupe ? 1.52 : 1.6;
       const cabinH = isCoupe ? 0.42 : 0.5;
-      const cabinL = isCoupe ? 1.92 : 2.25;
+      const cabinL = isCoupe ? 1.92 : 2.26;
       const cabinZ = isCoupe ? 0.28 : 0.18;
 
       halfWidth = bodyW * 0.5;
@@ -288,13 +324,13 @@ export class TrafficManager {
   }
 
   private laneSpeedMps(laneIndex: number): number {
-    const baseByLane = [29.0, 25.0, 21.5, 18.2];
-    const base = baseByLane[laneIndex] ?? 23;
+    const baseByLane = [29.5, 25.0, 21.2, 18.0];
+    const base = baseByLane[laneIndex] ?? 22.5;
     return base + (Math.random() - 0.5) * 4.2;
   }
 
   private pickSafeSpawnPosition(minS: number, maxS: number, excludeId: number): { s: number; laneIndex: number } {
-    for (let attempt = 0; attempt < 18; attempt++) {
+    for (let attempt = 0; attempt < 20; attempt++) {
       const laneIndex = Math.floor(Math.random() * LANE_CENTERS.length);
       const candidateS = minS + Math.random() * (maxS - minS);
 
@@ -304,11 +340,11 @@ export class TrafficManager {
       for (const other of this.cars) {
         if (other.id === excludeId) continue;
         const ds = Math.abs(other.s - candidateS);
-        if (other.laneIndex === laneIndex && ds < 36) {
+        if (other.laneIndex === laneIndex && ds < 30) {
           blocked = true;
           break;
         }
-        if (ds < 18) {
+        if (ds < 16) {
           adjacentNear += 1;
         }
       }
@@ -319,7 +355,7 @@ export class TrafficManager {
     }
 
     return {
-      s: maxS + 26 + Math.random() * 42,
+      s: maxS + 20 + Math.random() * 34,
       laneIndex: Math.floor(Math.random() * LANE_CENTERS.length),
     };
   }
@@ -336,12 +372,16 @@ export class TrafficManager {
   }
 
   public reset(playerS: number): void {
+    // Stagger traffic closely ahead starting at +32m across non-blocking lanes so the bridge is immediately alive
+    const lanePattern = [3, 1, 0, 2, 3, 0, 1, 2];
     for (let i = 0; i < this.cars.length; i++) {
       const car = this.cars[i]!;
-      const laneIndex = i % LANE_CENTERS.length;
+      const laneIndex = lanePattern[i % lanePattern.length]!;
       car.laneIndex = laneIndex;
       car.lateralOffset = LANE_CENTERS[laneIndex]!;
-      car.s = playerS + 78 + i * 30 + Math.random() * 14;
+      // Avoid spawning directly on top of player's starting lane (lane 2) inside first 55m
+      const baseGap = i === 0 ? 32 : 34 + i * 20.5 + (i % 3) * 4.5;
+      car.s = playerS + (laneIndex === 2 && baseGap < 62 ? baseGap + 36 : baseGap);
       car.speedMps = this.laneSpeedMps(laneIndex);
       car.nearMissAwarded = false;
       car.hitCooldown = 0;
@@ -362,7 +402,6 @@ export class TrafficManager {
         if (car.ghostTimer <= 0) {
           this.applyCarOpacity(car, 1);
         } else if (car.ghostTimer < 0.45) {
-          // Smoothly fade back to opaque at the end of recovery
           const t = 1 - car.ghostTimer / 0.45;
           this.applyCarOpacity(car, 0.32 + t * 0.68);
         }
@@ -372,7 +411,7 @@ export class TrafficManager {
       for (const other of this.cars) {
         if (other.id === car.id || other.laneIndex !== car.laneIndex) continue;
         const gap = other.s - car.s;
-        if (gap > 0 && gap < 24) {
+        if (gap > 0 && gap < 22) {
           desiredSpeed = Math.min(desiredSpeed, Math.max(12, other.speedMps * 0.92));
         }
       }
@@ -380,8 +419,8 @@ export class TrafficManager {
       car.s += desiredSpeed * dt;
 
       const relS = car.s - playerS;
-      if (relS < -65 || relS > 500) {
-        const spawn = this.pickSafeSpawnPosition(playerS + 210, playerS + 460, car.id);
+      if (relS < -55 || relS > 470) {
+        const spawn = this.pickSafeSpawnPosition(playerS + 165, playerS + 430, car.id);
         car.s = spawn.s;
         car.laneIndex = spawn.laneIndex;
         car.lateralOffset = LANE_CENTERS[spawn.laneIndex]!;

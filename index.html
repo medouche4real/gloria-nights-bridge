@@ -42,8 +42,8 @@
          TITLE SCREEN (#intro) — Live 3D Hero Camera
          ================================================= -->
     <section id="intro" aria-label="Gloria Nights title screen">
-      <!-- Top-Left Language Pill Switcher -->
-      <div class="langs" role="group" aria-label="Language">
+    <!-- Top-Left Language Pill Switcher -->
+      <div class="langs" dir="ltr" role="group" aria-label="Language">
         <button type="button" class="lang-pill active" data-lang="en">
           <span class="lang-flag" aria-hidden="true">🇬🇧</span>
           <span>English</span>
@@ -59,7 +59,7 @@
       </div>
 
       <!-- Top-Right Title Screen Clean White Outline Icons (5 icons) -->
-      <nav class="icon-bar intro-bar" aria-label="Title screen tools">
+      <nav class="icon-bar intro-bar" dir="ltr" aria-label="Title screen tools">
         <button type="button" class="ghost-icon-btn" id="introCamBtn" aria-label="Camera" data-tip="Camera · C">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h2l1.4-2h4.2l1.4 2h2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z" />
@@ -166,14 +166,14 @@
          ================================================= -->
 
     <!-- Top-Left Transparent Leaderboard / Player List -->
-    <aside id="leaderboard" class="gameplay-only" aria-label="Drivers leaderboard">
+    <aside id="leaderboard" class="gameplay-only" dir="ltr" aria-label="Drivers leaderboard">
       <ul id="leaderboardList" class="lb-list"></ul>
     </aside>
 
     <!-- Top-Center Minimalist Overtake Score, Hint & Floating Callouts -->
     <header id="topCenter" class="gameplay-only">
       <div class="top-score-line">
-        <span id="scoreNow" class="top-score-num tabular">0</span>
+        <span id="scoreNow" class="top-score-num tabular" dir="ltr">0</span>
         <span id="overtakeHint" class="top-score-hint">Overtake closer and from both sides</span>
       </div>
       <div id="nearMissPop" class="floating-overtake" aria-live="polite"></div>
@@ -182,7 +182,7 @@
     </header>
 
     <!-- Top-Right Gameplay Bar: Exactly 4 Clean White Outline Icons -->
-    <nav id="bar" class="icon-bar gameplay-only" aria-label="Driving controls">
+    <nav id="bar" class="icon-bar gameplay-only" dir="ltr" aria-label="Driving controls">
       <button
         type="button"
         id="chatButton"
@@ -257,9 +257,9 @@
         <kbd>I</kbd>
       </button>
 
-      <div class="hud-cluster">
+      <div class="hud-cluster" dir="ltr">
         <div id="dial" role="meter" aria-label="Revs" aria-valuemin="0" aria-valuemax="7000" aria-valuenow="0">
-          <svg viewBox="0 0 72 72" width="52" height="52" aria-hidden="true">
+          <svg viewBox="0 0 72 72" width="46" height="46" aria-hidden="true">
             <circle
               class="dial-track"
               cx="36"
@@ -310,7 +310,7 @@
     </div>
 
     <!-- Mobile Landscape Touch Controls -->
-    <div id="touch" class="gameplay-only" aria-label="Touch driving controls">
+    <div id="touch" class="gameplay-only" dir="ltr" aria-label="Touch driving controls">
       <!-- Bottom-Left Steering -->
       <div class="touch-steer-zone">
         <div id="steerArrows" class="steer-arrows">
@@ -385,9 +385,9 @@
 
     <!-- Settings & Garage Slide-Over Drawer (Native <dialog> + scroll-snap) -->
     <dialog class="Drawer" id="menuDrawer" aria-label="Vehicle and driving settings">
-      <div class="Drawer-scroller">
+      <div class="Drawer-scroller" dir="ltr">
         <div class="Drawer-spacer" aria-hidden="true"></div>
-        <aside class="Drawer-sheet">
+        <aside class="Drawer-sheet" dir="auto">
           <header class="drawer-header">
             <div>
               <div class="drawer-eyebrow">GARAGE &amp; SETTINGS</div>

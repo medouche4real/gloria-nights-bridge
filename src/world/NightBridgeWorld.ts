@@ -11,7 +11,7 @@ const CHUNK_LENGTH = 24;
 const CHUNK_STEPS = 6; // 4m per longitudinal subdivision matching spline knots
 const CHUNK_COUNT = 26; // 624m visible bridge span
 const CHUNKS_BEHIND = 3; // 72m behind player
-const PYLON_STRIDE = 6; // Suspension tower every 144m
+const PYLON_STRIDE = 6; // Illuminated suspension tower every 144m
 const DYNAMIC_LAMP_LIGHT_COUNT = 6;
 const RAIN_PARTICLE_COUNT = 1200;
 
@@ -27,6 +27,7 @@ interface BridgeChunk {
   lampRig: THREE.Group;
   lightPoolLeft: THREE.Mesh;
   lightPoolRight: THREE.Mesh;
+  reflectors: THREE.Group;
   pylonRig: THREE.Group;
   cableLines: THREE.LineSegments;
   cableGeo: THREE.BufferGeometry;
@@ -51,42 +52,42 @@ const LOOK_CONFIGS: Record<
 > = {
   gloria: {
     bg: 0x050810,
-    fog: 0x091322,
+    fog: 0x0b1526,
     skyZenith: 0x050810,
     skyMid: 0x0b1526,
-    skyHorizon: 0x16243b,
-    ambient: 0x3b4d6b,
-    lampColor: 0xffd28a,
-    exposure: 1.24,
+    skyHorizon: 0x132238,
+    ambient: 0x42577a,
+    lampColor: 0xffe9c4,
+    exposure: 1.22,
   },
   neon: {
     bg: 0x06070d,
-    fog: 0x0d0b1f,
+    fog: 0x0e0c21,
     skyZenith: 0x050511,
-    skyMid: 0x120d26,
-    skyHorizon: 0x2c1438,
-    ambient: 0x332b58,
-    lampColor: 0xffae5c,
-    exposure: 1.26,
+    skyMid: 0x130e28,
+    skyHorizon: 0x261538,
+    ambient: 0x393060,
+    lampColor: 0xffc68a,
+    exposure: 1.25,
   },
   cold: {
     bg: 0x050a12,
-    fog: 0x0a1726,
+    fog: 0x0a1829,
     skyZenith: 0x04070d,
-    skyMid: 0x0c1c30,
-    skyHorizon: 0x19314d,
-    ambient: 0x35506e,
-    lampColor: 0xe3f0ff,
+    skyMid: 0x0c1e34,
+    skyHorizon: 0x18314d,
+    ambient: 0x3a5878,
+    lampColor: 0xe6f2ff,
     exposure: 1.18,
   },
   mono: {
     bg: 0x070708,
-    fog: 0x101114,
+    fog: 0x111216,
     skyZenith: 0x040405,
-    skyMid: 0x0f1012,
-    skyHorizon: 0x202226,
-    ambient: 0x35373c,
-    lampColor: 0xe8e8e8,
+    skyMid: 0x101114,
+    skyHorizon: 0x1f2126,
+    ambient: 0x3b3d44,
+    lampColor: 0xededed,
     exposure: 1.14,
   },
 };
@@ -159,12 +160,12 @@ function createExtrudedProfileGeometry(steps: number): THREE.BufferGeometry {
 }
 
 /**
- * Endless illuminated midnight-blue bay bridge world:
- * - Deep midnight-blue sky gradient (#0b1526 to #050810) + stars
- * - Dark rippling bay water shader reflecting moonlight and warm shoreline glows
- * - Snow-capped dark mountain silhouettes & sparkling distant shoreline city lights
- * - Recycled wet-asphalt bridge deck, concrete jersey barriers, twin metal top rails,
- *   warm-white/amber overhead streetlights + light pools, and lit suspension towers
+ * Endless illuminated midnight bay bridge world:
+ * - Seamless midnight-blue sky gradient (#0b1526 to #050810) matched to fog & water horizon
+ * - Dark rippling bay water shader reflecting moonlight and distant coastal lights
+ * - Smooth, broad coastal mountain silhouettes with soft moonlit snow ridges (no harsh spikes or seams)
+ * - Dark wet asphalt with realistic roughness variation, concrete side barriers, lane-edge reflectors,
+ *   soft emissive warm-white streetlight heads, and illuminated suspension bridge towers
  */
 export class NightBridgeWorld {
   public readonly road: RoadSpline;
@@ -185,9 +186,13 @@ export class NightBridgeWorld {
   private readonly waterUniforms: {
     uTime: { value: number };
     uPlayerPos: { value: THREE.Vector2 };
+    uHorizonColor: { value: THREE.Color };
   };
   private readonly waterMesh: THREE.Mesh;
 
+  private readonly mountainUniforms: {
+    uHorizonColor: { value: THREE.Color };
+  };
   private readonly horizonGroup: THREE.Group;
 
   private readonly roadMat: THREE.MeshStandardMaterial;
@@ -200,6 +205,8 @@ export class NightBridgeWorld {
   private readonly bulbMat: THREE.MeshBasicMaterial;
   private readonly lightPoolMat: THREE.MeshBasicMaterial;
   private readonly lampSpriteMat: THREE.SpriteMaterial;
+  private readonly reflectorLeftMat: THREE.MeshBasicMaterial;
+  private readonly reflectorRightMat: THREE.MeshBasicMaterial;
   private readonly cableMat: THREE.LineBasicMaterial;
   private readonly cableLightMat: THREE.PointsMaterial;
   private readonly beaconMat: THREE.MeshBasicMaterial;
@@ -241,18 +248,17 @@ export class NightBridgeWorld {
 
     const initialLook = LOOK_CONFIGS.gloria;
     this.scene.background = new THREE.Color(initialLook.bg);
-    this.fog = new THREE.FogExp2(initialLook.fog, 0.0026);
+    this.fog = new THREE.FogExp2(initialLook.fog, 0.0021);
     this.scene.fog = this.fog;
 
-    // Ambient midnight-blue skylight + crisp moonlight rim
-    this.hemiLight = new THREE.HemisphereLight(initialLook.ambient, 0x10131a, 0.92);
+    // Balanced cool midnight skylight + crisp directional moon rim lighting
+    this.hemiLight = new THREE.HemisphereLight(initialLook.ambient, 0x121620, 0.96);
     this.scene.add(this.hemiLight);
 
-    this.moonDirLight = new THREE.DirectionalLight(0x9ab8e8, 0.52);
-    this.moonDirLight.position.set(70, 110, -80);
+    this.moonDirLight = new THREE.DirectionalLight(0xa6c4f0, 0.58);
+    this.moonDirLight.position.set(70, 115, -80);
     this.scene.add(this.moonDirLight);
 
-    // Midnight-blue sky dome (#0b1526 to #050810) + stars
     this.skyUniforms = {
       uZenith: { value: new THREE.Color(initialLook.skyZenith) },
       uMid: { value: new THREE.Color(initialLook.skyMid) },
@@ -261,19 +267,21 @@ export class NightBridgeWorld {
     this.skyMesh = this.buildSkyDome();
     this.scene.add(this.skyMesh);
 
-    // Rippling dark bay water below both sides of the bridge
     this.waterUniforms = {
       uTime: { value: 0 },
       uPlayerPos: { value: new THREE.Vector2(0, 0) },
+      uHorizonColor: { value: new THREE.Color(initialLook.skyHorizon) },
     };
     this.waterMesh = this.buildRipplingWater();
     this.scene.add(this.waterMesh);
 
-    // Distant snow-capped dark mountain silhouettes + sparkling shoreline city lights
-    this.horizonGroup = this.buildHorizonMountainsAndShoreline();
+    this.mountainUniforms = {
+      uHorizonColor: { value: new THREE.Color(initialLook.skyHorizon) },
+    };
+    this.horizonGroup = this.buildSmoothHorizonMountainsAndShoreline();
     this.scene.add(this.horizonGroup);
 
-    // Glossy semi-wet dark asphalt
+    // Dark wet asphalt driven primarily by real roughnessMap variation + dynamic lights
     const asphalt = createWetAsphaltTextures();
     asphalt.map.repeat.set(1, 1.5);
     asphalt.roughnessMap.repeat.set(1, 1.5);
@@ -283,22 +291,21 @@ export class NightBridgeWorld {
       map: asphalt.map,
       roughnessMap: asphalt.roughnessMap,
       bumpMap: asphalt.bumpMap,
-      bumpScale: 0.028,
-      roughness: 0.44,
-      metalness: 0.18,
+      bumpScale: 0.025,
+      roughness: 0.92, // Scaled cleanly by roughnessMap (0.14..0.72)
+      metalness: 0.24,
     });
 
-    // Clean light-grey concrete Jersey side barriers matching the live screenshots
     this.concreteBarrierMat = new THREE.MeshStandardMaterial({
-      color: 0x626770,
-      roughness: 0.72,
+      color: 0x676d78,
+      roughness: 0.7,
       metalness: 0.1,
     });
 
     this.topRailMat = new THREE.MeshStandardMaterial({
-      color: 0x868f9c,
-      roughness: 0.36,
-      metalness: 0.76,
+      color: 0x8f98a6,
+      roughness: 0.34,
+      metalness: 0.78,
     });
 
     this.girderMat = new THREE.MeshStandardMaterial({
@@ -308,56 +315,62 @@ export class NightBridgeWorld {
     });
 
     this.towerMat = new THREE.MeshStandardMaterial({
-      color: 0x5c626d,
-      roughness: 0.54,
+      color: 0x626975,
+      roughness: 0.5,
       metalness: 0.42,
     });
 
     this.towerGlowMat = new THREE.MeshBasicMaterial({
-      color: 0xffe4b0,
+      color: 0xfff0d2,
     });
 
     this.poleMat = new THREE.MeshStandardMaterial({
-      color: 0x2c323c,
+      color: 0x2d3440,
       roughness: 0.42,
       metalness: 0.78,
     });
 
     this.bulbMat = new THREE.MeshBasicMaterial({
-      color: 0xfff0cc,
+      color: 0xfff7e6,
     });
 
+    // Delicate specular pool accent (low opacity, no heavy brown/yellow wash!)
     this.lightPoolMat = new THREE.MeshBasicMaterial({
       map: createLightPoolTexture(),
       color: initialLook.lampColor,
       transparent: true,
-      opacity: 0.44,
+      opacity: 0.16,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -1,
     });
 
+    // Tight, crisp soft emissive halo around the luminaire head
     this.lampSpriteMat = new THREE.SpriteMaterial({
       map: createGlowSpriteTexture(),
       color: initialLook.lampColor,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.78,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
 
+    // Lane-edge reflector studs along both concrete barriers
+    this.reflectorLeftMat = new THREE.MeshBasicMaterial({ color: 0xe6f0ff });
+    this.reflectorRightMat = new THREE.MeshBasicMaterial({ color: 0xffc45e });
+
     this.cableMat = new THREE.LineBasicMaterial({
-      color: 0x677286,
+      color: 0x6e7a8f,
       transparent: true,
-      opacity: 0.62,
+      opacity: 0.56,
     });
 
     this.cableLightMat = new THREE.PointsMaterial({
-      color: 0xffe4aa,
-      size: 0.75,
+      color: 0xfff0cc,
+      size: 0.65,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.85,
       sizeAttenuation: true,
     });
 
@@ -371,8 +384,9 @@ export class NightBridgeWorld {
       this.scene.add(chunk.group);
     }
 
+    // Dynamic neutral warm-white PointLights casting genuine specular sheen across asphalt & G63 hood/roof
     for (let i = 0; i < DYNAMIC_LAMP_LIGHT_COUNT; i++) {
-      const light = new THREE.PointLight(initialLook.lampColor, 48, 38, 1.48);
+      const light = new THREE.PointLight(initialLook.lampColor, 54, 40, 1.45);
       light.position.set(0, 9.2, 0);
       this.lampPointLights.push(light);
       this.scene.add(light);
@@ -385,7 +399,7 @@ export class NightBridgeWorld {
     const rainMat = new THREE.LineBasicMaterial({
       color: 0xb7cbe6,
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.32,
     });
     this.rainLines = new THREE.LineSegments(rainGeo, rainMat);
     this.rainLines.frustumCulled = false;
@@ -397,7 +411,7 @@ export class NightBridgeWorld {
   }
 
   private buildSkyDome(): THREE.Mesh {
-    const geo = new THREE.SphereGeometry(960, 32, 24);
+    const geo = new THREE.SphereGeometry(980, 40, 28);
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
@@ -423,25 +437,28 @@ export class NightBridgeWorld {
         }
 
         void main() {
-          float h = clamp(vDir.y, 0.0, 1.0);
-          vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.28, h));
-          col = mix(col, uZenith, smoothstep(0.22, 0.82, h));
+          // Seamless continuous gradient across the horizon (no hard band edge)
+          float h = clamp(vDir.y, -0.06, 1.0);
+          float tMid = smoothstep(-0.02, 0.24, h);
+          float tZen = smoothstep(0.18, 0.78, h);
+          vec3 col = mix(uHorizon, uMid, tMid);
+          col = mix(col, uZenith, tZen);
 
-          // Crisp sparse stars high in the midnight sky
-          if (vDir.y > 0.1) {
-            vec3 cell = floor(vDir * 250.0);
+          // Soft sparse midnight stars well above the horizon haze
+          if (vDir.y > 0.12) {
+            vec3 cell = floor(vDir * 260.0);
             float n = hash(cell);
-            if (n > 0.9968) {
-              float tw = smoothstep(0.9968, 1.0, n);
-              col += vec3(0.84, 0.91, 1.0) * tw * smoothstep(0.1, 0.42, vDir.y) * 0.65;
+            if (n > 0.9972) {
+              float tw = smoothstep(0.9972, 1.0, n);
+              col += vec3(0.84, 0.91, 1.0) * tw * smoothstep(0.12, 0.44, vDir.y) * 0.58;
             }
           }
 
-          // Subtle moonlit atmosphere glow
+          // Subtle moonlit atmospheric glow
           vec3 moonDir = normalize(vec3(0.42, 0.48, -0.76));
           float m = max(dot(normalize(vDir), moonDir), 0.0);
-          col += vec3(0.55, 0.72, 0.96) * pow(m, 18.0) * 0.14;
-          col += vec3(0.88, 0.94, 1.0) * pow(m, 480.0) * 0.9;
+          col += vec3(0.45, 0.62, 0.88) * pow(m, 16.0) * 0.11;
+          col += vec3(0.88, 0.94, 1.0) * pow(m, 480.0) * 0.75;
 
           gl_FragColor = vec4(col, 1.0);
         }
@@ -454,7 +471,7 @@ export class NightBridgeWorld {
   }
 
   private buildRipplingWater(): THREE.Mesh {
-    const geo = new THREE.PlaneGeometry(1750, 1750, 1, 1);
+    const geo = new THREE.PlaneGeometry(1850, 1850, 1, 1);
     geo.rotateX(-Math.PI / 2);
     const mat = new THREE.ShaderMaterial({
       uniforms: this.waterUniforms,
@@ -469,33 +486,33 @@ export class NightBridgeWorld {
       fragmentShader: /* glsl */ `
         uniform float uTime;
         uniform vec2 uPlayerPos;
+        uniform vec3 uHorizonColor;
         varying vec3 vWorldPos;
 
         void main() {
           vec2 p = vWorldPos.xz;
           float d = length(p - uPlayerPos);
 
-          // Layered animated midnight bay ripples
-          float w1 = sin(p.x * 0.19 + uTime * 1.15 + cos(p.y * 0.11)) * 0.5 + 0.5;
-          float w2 = sin(p.y * 0.27 - uTime * 0.92 + sin(p.x * 0.08)) * 0.5 + 0.5;
-          float w3 = sin((p.x + p.y) * 0.42 + uTime * 1.65) * 0.5 + 0.5;
+          // Smooth rippling midnight bay water
+          float w1 = sin(p.x * 0.21 + uTime * 1.1 + cos(p.y * 0.12)) * 0.5 + 0.5;
+          float w2 = sin(p.y * 0.29 - uTime * 0.88 + sin(p.x * 0.09)) * 0.5 + 0.5;
+          float w3 = sin((p.x - p.y) * 0.36 + uTime * 1.45) * 0.5 + 0.5;
           float ripple = (w1 * 0.45 + w2 * 0.35 + w3 * 0.2);
 
-          vec3 deepWater = vec3(0.022, 0.038, 0.068);
-          vec3 moonCrest = vec3(0.11, 0.17, 0.27);
-          vec3 warmShimmer = vec3(0.42, 0.31, 0.18);
+          vec3 deepWater = vec3(0.022, 0.039, 0.072);
+          vec3 moonCrest = vec3(0.12, 0.18, 0.29);
+          vec3 shoreGlow = vec3(0.36, 0.29, 0.2);
 
-          // Moonlit ripple highlights + faint warm shoreline/bridge reflection streaks
-          float crestMask = smoothstep(0.62, 0.96, ripple);
-          float shoreBand = smoothstep(140.0, 420.0, d) * (1.0 - smoothstep(420.0, 720.0, d));
-          float warmMask = smoothstep(0.72, 0.98, ripple) * (0.22 + shoreBand * 0.55);
+          float crestMask = smoothstep(0.64, 0.96, ripple);
+          float shoreBand = smoothstep(140.0, 440.0, d) * (1.0 - smoothstep(440.0, 720.0, d));
+          float warmMask = smoothstep(0.75, 0.98, ripple) * (0.14 + shoreBand * 0.46);
 
-          vec3 col = mix(deepWater, moonCrest, crestMask * 0.65);
-          col += warmShimmer * warmMask * 0.42;
+          vec3 col = mix(deepWater, moonCrest, crestMask * 0.62);
+          col += shoreGlow * warmMask * 0.36;
 
-          // Blend smoothly into midnight horizon fog far out
-          float fogFactor = smoothstep(260.0, 820.0, d);
-          col = mix(col, vec3(0.045, 0.078, 0.135), fogFactor * 0.85);
+          // Blend seamlessly into exact sky horizon color so there is zero hard horizon seam
+          float horizonFade = smoothstep(280.0, 820.0, d);
+          col = mix(col, uHorizonColor * 0.92, horizonFade);
 
           gl_FragColor = vec4(col, 1.0);
         }
@@ -508,77 +525,100 @@ export class NightBridgeWorld {
   }
 
   /**
-   * Builds a 360° distant ring of dark mountain silhouettes with subtle moonlit
-   * snow-capped ridges + sparkling warm/cool shoreline city lights reflected above the bay.
+   * Builds smooth, broad distant coastal mountain silhouettes with shader-blended horizon mist
+   * and subtle moonlit snow ridges (no jagged spikes or hard base seams) + shoreline city lights.
    */
-  private buildHorizonMountainsAndShoreline(): THREE.Group {
+  private buildSmoothHorizonMountainsAndShoreline(): THREE.Group {
     const group = new THREE.Group();
 
-    // 1. Snow-capped dark mountain silhouette ring
-    const segs = 160;
-    const radius = 690;
-    const baseH = -13;
-    const positions: number[] = [];
-    const colors: number[] = [];
-    const indices: number[] = [];
+    const segs = 240;
+    const rows = 5;
+    const radius = 730;
+    const baseY = -12.2;
 
-    const darkRock = new THREE.Color(0x090f1b);
-    const midSlope = new THREE.Color(0x132033);
-    const snowCap = new THREE.Color(0x5d7694);
+    const positions: number[] = [];
+    const elevFracs: number[] = [];
+    const peakHeights: number[] = [];
+    const indices: number[] = [];
 
     for (let i = 0; i <= segs; i++) {
       const a = (i / segs) * Math.PI * 2;
       const cosA = Math.cos(a);
       const sinA = Math.sin(a);
 
-      // Multi-octave alpine ridge height profile
-      const ridge =
-        Math.sin(a * 5.0 + 0.6) * 26 +
-        Math.sin(a * 11.0 - 1.2) * 18 +
-        Math.cos(a * 23.0 + 2.1) * 10 +
-        Math.sin(a * 37.0) * 5;
-      const peakH = Math.max(18, 46 + ridge);
+      // Gentle low-frequency broad coastal ranges (no high-frequency jagged spikes!)
+      const rangeA = Math.sin(a * 3.0 + 0.4) * 14;
+      const rangeB = Math.cos(a * 6.0 - 1.1) * 9;
+      const rangeC = Math.sin(a * 9.0 + 2.2) * 4.5;
+      const smoothPeak = Math.max(10, 26 + rangeA + rangeB + rangeC);
 
-      // Bottom vertex at shoreline
-      positions.push(cosA * radius, baseH, sinA * radius);
-      colors.push(darkRock.r, darkRock.g, darkRock.b);
-
-      // Mid-slope vertex
-      const midH = baseH + peakH * 0.66;
-      positions.push(cosA * (radius - 14), midH, sinA * (radius - 14));
-      colors.push(midSlope.r, midSlope.g, midSlope.b);
-
-      // Ridge crest vertex (subtle moonlit snow on taller peaks)
-      const snowBlend = THREE.MathUtils.clamp((peakH - 48) / 34, 0, 1);
-      const crestColor = midSlope.clone().lerp(snowCap, snowBlend * 0.82);
-      positions.push(cosA * (radius - 26), baseH + peakH, sinA * (radius - 26));
-      colors.push(crestColor.r, crestColor.g, crestColor.b);
+      for (let r = 0; r <= rows; r++) {
+        const frac = r / rows;
+        const y = baseY + smoothPeak * frac;
+        const rad = radius - frac * 18;
+        positions.push(cosA * rad, y, sinA * rad);
+        elevFracs.push(frac);
+        peakHeights.push(smoothPeak);
+      }
 
       if (i < segs) {
-        const b0 = i * 3;
-        const b1 = (i + 1) * 3;
-        // Lower band
-        indices.push(b0, b1, b0 + 1, b1, b1 + 1, b0 + 1);
-        // Upper snow-cap band
-        indices.push(b0 + 1, b1 + 1, b0 + 2, b1 + 1, b1 + 2, b0 + 2);
+        const stride = rows + 1;
+        for (let r = 0; r < rows; r++) {
+          const a0 = i * stride + r;
+          const a1 = a0 + 1;
+          const b0 = (i + 1) * stride + r;
+          const b1 = b0 + 1;
+          indices.push(a0, b0, a1, b0, b1, a1);
+        }
       }
     }
 
     const mountainGeo = new THREE.BufferGeometry();
     mountainGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    mountainGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    mountainGeo.setAttribute('aElev', new THREE.Float32BufferAttribute(elevFracs, 1));
+    mountainGeo.setAttribute('aPeak', new THREE.Float32BufferAttribute(peakHeights, 1));
     mountainGeo.setIndex(indices);
 
-    const mountainMat = new THREE.MeshBasicMaterial({
-      vertexColors: true,
+    const mountainMat = new THREE.ShaderMaterial({
+      uniforms: this.mountainUniforms,
       side: THREE.DoubleSide,
+      transparent: true,
+      depthWrite: false,
       fog: false,
+      vertexShader: /* glsl */ `
+        attribute float aElev;
+        attribute float aPeak;
+        varying float vElev;
+        varying float vPeak;
+        void main() {
+          vElev = aElev;
+          vPeak = aPeak;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uHorizonColor;
+        varying float vElev;
+        varying float vPeak;
+        void main() {
+          vec3 baseSlope = mix(uHorizonColor * 0.72, vec3(0.045, 0.075, 0.13), smoothstep(0.0, 0.45, vElev));
+          vec3 snowTint = vec3(0.32, 0.43, 0.58);
+          float snowFactor = smoothstep(0.68, 0.98, vElev) * smoothstep(24.0, 44.0, vPeak);
+          vec3 col = mix(baseSlope, snowTint, snowFactor * 0.65);
+
+          // Soft atmospheric mist blending into the sky along top & base
+          float alpha = smoothstep(0.0, 0.14, vElev) * 0.92;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
     });
+
     const mountains = new THREE.Mesh(mountainGeo, mountainMat);
+    mountains.renderOrder = -6;
     group.add(mountains);
 
-    // 2. Sparkling distant shoreline city lights + water reflection twins
-    const lightCount = 1100;
+    // Sparkling distant coastal town lights along the dark shoreline
+    const lightCount = 1050;
     const ptPositions = new Float32Array(lightCount * 2 * 3);
     const ptColors = new Float32Array(lightCount * 2 * 3);
 
@@ -588,26 +628,24 @@ export class NightBridgeWorld {
       return (seed - 1) / 2147483646;
     };
 
-    const warmAmber = new THREE.Color(0xffc96b);
-    const warmWhite = new THREE.Color(0xfff1d4);
-    const coolCity = new THREE.Color(0x9ecaff);
+    const warmAmber = new THREE.Color(0xffd280);
+    const warmWhite = new THREE.Color(0xfff4df);
+    const coolCity = new THREE.Color(0xa8d0ff);
 
     for (let i = 0; i < lightCount; i++) {
-      // Cluster city lights into realistic coastal towns along the shoreline
       const cluster = Math.floor(rand() * 14);
       const baseAngle = (cluster / 14) * Math.PI * 2;
-      const angle = baseAngle + (rand() - 0.5) * 0.34;
-      const r = 560 + rand() * 85;
-      const elevation = -9.5 + Math.pow(rand(), 2.2) * 19;
+      const angle = baseAngle + (rand() - 0.5) * 0.36;
+      const r = 590 + rand() * 85;
+      const elevation = -10.2 + Math.pow(rand(), 2.4) * 14;
 
       const x = Math.cos(angle) * r;
       const z = Math.sin(angle) * r;
 
       const roll = rand();
-      const baseCol = roll < 0.62 ? warmAmber : roll < 0.88 ? warmWhite : coolCity;
-      const brightness = 0.55 + rand() * 0.45;
+      const baseCol = roll < 0.56 ? warmAmber : roll < 0.88 ? warmWhite : coolCity;
+      const brightness = 0.5 + rand() * 0.45;
 
-      // Actual shoreline light
       const idx = i * 6;
       ptPositions[idx + 0] = x;
       ptPositions[idx + 1] = elevation;
@@ -616,13 +654,12 @@ export class NightBridgeWorld {
       ptColors[idx + 1] = baseCol.g * brightness;
       ptColors[idx + 2] = baseCol.b * brightness;
 
-      // Subtle reflected shimmer just below water horizon
       ptPositions[idx + 3] = x * 0.94;
-      ptPositions[idx + 4] = -11.3;
+      ptPositions[idx + 4] = -11.35;
       ptPositions[idx + 5] = z * 0.94;
-      ptColors[idx + 3] = baseCol.r * brightness * 0.34;
-      ptColors[idx + 4] = baseCol.g * brightness * 0.34;
-      ptColors[idx + 5] = baseCol.b * brightness * 0.34;
+      ptColors[idx + 3] = baseCol.r * brightness * 0.3;
+      ptColors[idx + 4] = baseCol.g * brightness * 0.3;
+      ptColors[idx + 5] = baseCol.b * brightness * 0.3;
     }
 
     const shoreGeo = new THREE.BufferGeometry();
@@ -630,10 +667,10 @@ export class NightBridgeWorld {
     shoreGeo.setAttribute('color', new THREE.BufferAttribute(ptColors, 3));
 
     const shoreMat = new THREE.PointsMaterial({
-      size: 2.8,
+      size: 2.3,
       vertexColors: true,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.88,
       fog: false,
       sizeAttenuation: true,
     });
@@ -670,40 +707,57 @@ export class NightBridgeWorld {
     const girder = new THREE.Mesh(girderGeo, this.girderMat);
     group.add(girder);
 
-    // Overhead twin streetlights (left & right shoulders)
+    // Overhead twin streetlights with crisp soft emissive heads (no oversized yellow smear!)
     const lampRig = new THREE.Group();
-    const poleGeo = new THREE.CylinderGeometry(0.1, 0.14, 9.4, 6);
-    const armGeo = new THREE.BoxGeometry(2.5, 0.11, 0.13);
-    const headGeo = new THREE.BoxGeometry(0.72, 0.11, 0.34);
+    const poleGeo = new THREE.CylinderGeometry(0.095, 0.135, 9.5, 6);
+    const armGeo = new THREE.BoxGeometry(2.4, 0.1, 0.12);
+    const headHousingGeo = new THREE.BoxGeometry(0.74, 0.12, 0.34);
+    const headEmissiveGeo = new THREE.PlaneGeometry(0.64, 0.24);
+    headEmissiveGeo.rotateX(Math.PI / 2);
 
     for (const side of [-1, 1] as const) {
       const pole = new THREE.Mesh(poleGeo, this.poleMat);
-      pole.position.set(side * (ROAD_HALF_WIDTH + 0.34), 4.7, 0);
+      pole.position.set(side * (ROAD_HALF_WIDTH + 0.34), 4.75, 0);
       lampRig.add(pole);
 
       const arm = new THREE.Mesh(armGeo, this.poleMat);
-      arm.position.set(side * (ROAD_HALF_WIDTH - 0.78), 9.25, 0);
+      arm.position.set(side * (ROAD_HALF_WIDTH - 0.78), 9.3, 0);
       lampRig.add(arm);
 
-      const bulb = new THREE.Mesh(headGeo, this.bulbMat);
-      bulb.position.set(side * (ROAD_HALF_WIDTH - 1.9), 9.15, 0);
-      lampRig.add(bulb);
+      const housing = new THREE.Mesh(headHousingGeo, this.poleMat);
+      housing.position.set(side * (ROAD_HALF_WIDTH - 1.88), 9.22, 0);
+      lampRig.add(housing);
 
+      const emitter = new THREE.Mesh(headEmissiveGeo, this.bulbMat);
+      emitter.position.set(side * (ROAD_HALF_WIDTH - 1.88), 9.155, 0);
+      lampRig.add(emitter);
+
+      // Subtle compact luminaire bloom sprite (1.85m instead of 4.9m)
       const glow = new THREE.Sprite(this.lampSpriteMat);
-      glow.position.set(side * (ROAD_HALF_WIDTH - 1.9), 9.05, 0);
-      glow.scale.set(4.9, 4.9, 1);
+      glow.position.set(side * (ROAD_HALF_WIDTH - 1.88), 9.1, 0);
+      glow.scale.set(1.85, 1.85, 1);
       lampRig.add(glow);
     }
     group.add(lampRig);
 
-    // Glossy wet-asphalt streetlight reflection pools
-    const poolGeo = new THREE.PlaneGeometry(11.8, 17.5);
+    // Subtle specular sheen decals under lamps
+    const poolGeo = new THREE.PlaneGeometry(6.8, 11.5);
     poolGeo.rotateX(-Math.PI / 2);
     const lightPoolLeft = new THREE.Mesh(poolGeo, this.lightPoolMat);
     const lightPoolRight = new THREE.Mesh(poolGeo, this.lightPoolMat);
     group.add(lightPoolLeft, lightPoolRight);
 
-    // Illuminated suspension bridge tower pylon (matching the lit golden-white H-towers in screenshots)
+    // Lane-edge reflector studs (cat's-eyes along both concrete barrier bases, 2 pairs per chunk)
+    const reflectors = new THREE.Group();
+    const studGeo = new THREE.BoxGeometry(0.14, 0.055, 0.22);
+    for (let k = 0; k < 2; k++) {
+      const leftStud = new THREE.Mesh(studGeo, this.reflectorLeftMat);
+      const rightStud = new THREE.Mesh(studGeo, this.reflectorRightMat);
+      reflectors.add(leftStud, rightStud);
+    }
+    group.add(reflectors);
+
+    // Illuminated suspension bridge tower pylon
     const pylonRig = new THREE.Group();
     const towerLegGeo = new THREE.BoxGeometry(1.55, 62, 1.95);
     const leftLeg = new THREE.Mesh(towerLegGeo, this.towerMat);
@@ -718,29 +772,25 @@ export class NightBridgeWorld {
     const midBeam = new THREE.Mesh(upperBeamGeo, this.towerMat);
     midBeam.position.set(0, 21.5, 0);
 
-    // Architectural warm vertical uplight strips on tower legs
-    const stripGeo = new THREE.BoxGeometry(0.28, 36, 0.25);
-    const stripL = new THREE.Mesh(stripGeo, this.towerGlowMat);
-    stripL.position.set(-(ROAD_HALF_WIDTH + 0.72), 21, 0.96);
-    const stripR = new THREE.Mesh(stripGeo, this.towerGlowMat);
-    stripR.position.set(ROAD_HALF_WIDTH + 0.72, 21, 0.96);
+    const stripGeo = new THREE.BoxGeometry(0.24, 36, 0.22);
+    for (const sx of [-1, 1] as const) {
+      for (const sz of [-0.96, 0.96] as const) {
+        const strip = new THREE.Mesh(stripGeo, this.towerGlowMat);
+        strip.position.set(sx * (ROAD_HALF_WIDTH + 0.72), 21, sz);
+        pylonRig.add(strip);
+      }
+    }
 
-    const stripLBack = new THREE.Mesh(stripGeo, this.towerGlowMat);
-    stripLBack.position.set(-(ROAD_HALF_WIDTH + 0.72), 21, -0.96);
-    const stripRBack = new THREE.Mesh(stripGeo, this.towerGlowMat);
-    stripRBack.position.set(ROAD_HALF_WIDTH + 0.72, 21, -0.96);
-
-    const beaconGeo = new THREE.SphereGeometry(0.34, 8, 8);
+    const beaconGeo = new THREE.SphereGeometry(0.32, 8, 8);
     const beaconL = new THREE.Mesh(beaconGeo, this.beaconMat);
     beaconL.position.set(-(ROAD_HALF_WIDTH + 1.5), 42.6, 0);
     const beaconR = new THREE.Mesh(beaconGeo, this.beaconMat);
     beaconR.position.set(ROAD_HALF_WIDTH + 1.5, 42.6, 0);
 
-    pylonRig.add(leftLeg, rightLeg, upperBeam, midBeam, stripL, stripR, stripLBack, stripRBack, beaconL, beaconR);
+    pylonRig.add(leftLeg, rightLeg, upperBeam, midBeam, beaconL, beaconR);
     pylonRig.visible = false;
     group.add(pylonRig);
 
-    // Stay cables + subtle warm lights along the suspension cables
     const cablePositions = new Float32Array(12 * 2 * 2 * 3);
     const cableGeo = new THREE.BufferGeometry();
     cableGeo.setAttribute('position', new THREE.BufferAttribute(cablePositions, 3));
@@ -769,6 +819,7 @@ export class NightBridgeWorld {
       lampRig,
       lightPoolLeft,
       lightPoolRight,
+      reflectors,
       pylonRig,
       cableLines,
       cableGeo,
@@ -805,19 +856,16 @@ export class NightBridgeWorld {
       roadPos.setXYZ(i * 2 + 1, p.x + r.x * ROAD_HALF_WIDTH, 0, p.z + r.z * ROAD_HALF_WIDTH);
 
       const li = i * 4;
-      // Left concrete jersey barrier (slightly tapered top)
       barLPos.setXYZ(li + 0, p.x - r.x * rOuter, -0.35, p.z - r.z * rOuter);
       barLPos.setXYZ(li + 1, p.x - r.x * rInner, 0, p.z - r.z * rInner);
       barLPos.setXYZ(li + 2, p.x - r.x * (rInner + 0.12), barrierH, p.z - r.z * (rInner + 0.12));
       barLPos.setXYZ(li + 3, p.x - r.x * rOuter, barrierH, p.z - r.z * rOuter);
 
-      // Right concrete jersey barrier
       barRPos.setXYZ(li + 0, p.x + r.x * rInner, 0, p.z + r.z * rInner);
       barRPos.setXYZ(li + 1, p.x + r.x * rOuter, -0.35, p.z + r.z * rOuter);
       barRPos.setXYZ(li + 2, p.x + r.x * rOuter, barrierH, p.z + r.z * rOuter);
       barRPos.setXYZ(li + 3, p.x + r.x * (rInner + 0.12), barrierH, p.z + r.z * (rInner + 0.12));
 
-      // Elevated twin metallic rail sitting above the concrete barrier
       const railMid = rInner + 0.34;
       topLPos.setXYZ(li + 0, p.x - r.x * (railMid + 0.06), barrierH + 0.34, p.z - r.z * (railMid + 0.06));
       topLPos.setXYZ(li + 1, p.x - r.x * (railMid - 0.06), barrierH + 0.34, p.z - r.z * (railMid - 0.06));
@@ -829,7 +877,6 @@ export class NightBridgeWorld {
       topRPos.setXYZ(li + 2, p.x + r.x * (railMid + 0.06), barrierH + 0.46, p.z + r.z * (railMid + 0.06));
       topRPos.setXYZ(li + 3, p.x + r.x * (railMid - 0.06), barrierH + 0.46, p.z + r.z * (railMid - 0.06));
 
-      // Bridge underside steel girder
       const gHalf = ROAD_HALF_WIDTH - 0.55;
       girderPos.setXYZ(li + 0, p.x - r.x * gHalf, -2.5, p.z - r.z * gHalf);
       girderPos.setXYZ(li + 1, p.x + r.x * gHalf, -2.5, p.z + r.z * gHalf);
@@ -856,23 +903,40 @@ export class NightBridgeWorld {
     chunk.girderGeo.computeVertexNormals();
     chunk.girderGeo.computeBoundingSphere();
 
-    // Place streetlight rig & asphalt light pools at chunk midpoint
+    // Place lane-edge reflectors along both concrete barriers (at 25% & 75% of chunk)
+    const reflectorLat = ROAD_HALF_WIDTH - 0.36;
+    for (let k = 0; k < 2; k++) {
+      const sRef = sStart + (k === 0 ? 6 : 18);
+      this.road.sample(sRef, this.sampleScratch);
+      const p = this.sampleScratch.position;
+      const r = this.sampleScratch.right;
+
+      const leftStud = chunk.reflectors.children[k * 2]!;
+      leftStud.position.set(p.x - r.x * reflectorLat, 0.035, p.z - r.z * reflectorLat);
+      leftStud.rotation.set(0, this.sampleScratch.heading, 0);
+
+      const rightStud = chunk.reflectors.children[k * 2 + 1]!;
+      rightStud.position.set(p.x + r.x * reflectorLat, 0.035, p.z + r.z * reflectorLat);
+      rightStud.rotation.set(0, this.sampleScratch.heading, 0);
+    }
+
+    // Place streetlight rig & subtle wet-asphalt specular pools at chunk midpoint
     const sMid = sStart + CHUNK_LENGTH * 0.5;
     this.road.sample(sMid, this.sampleScratch);
     chunk.lampRig.position.copy(this.sampleScratch.position);
     chunk.lampRig.rotation.set(0, this.sampleScratch.heading, 0);
 
-    const poolLat = ROAD_HALF_WIDTH - 2.35;
+    const poolLat = ROAD_HALF_WIDTH - 2.3;
     chunk.lightPoolLeft.position.set(
       this.sampleScratch.position.x - this.sampleScratch.right.x * poolLat,
-      0.024,
+      0.02,
       this.sampleScratch.position.z - this.sampleScratch.right.z * poolLat,
     );
     chunk.lightPoolLeft.rotation.set(0, this.sampleScratch.heading, 0);
 
     chunk.lightPoolRight.position.set(
       this.sampleScratch.position.x + this.sampleScratch.right.x * poolLat,
-      0.024,
+      0.02,
       this.sampleScratch.position.z + this.sampleScratch.right.z * poolLat,
     );
     chunk.lightPoolRight.rotation.set(0, this.sampleScratch.heading, 0);
@@ -889,7 +953,6 @@ export class NightBridgeWorld {
       this.sampleScratch.position.z + this.sampleScratch.right.z * lampLat,
     );
 
-    // Place first suspension tower right in the hero background (chunkIndex === 4, ~108m ahead) & every 6 chunks thereafter
     const hasPylon = chunkIndex >= 0 && chunkIndex % PYLON_STRIDE === 4;
     chunk.pylonRig.visible = hasPylon;
     chunk.cableLines.visible = hasPylon;
@@ -921,7 +984,6 @@ export class NightBridgeWorld {
             cableAttr.setXYZ(vIdx++, topX, anchorTopY, topZ);
             cableAttr.setXYZ(vIdx++, deckX, 0.9, deckZ);
 
-            // Warm light bead mid-way along each suspension cable
             cablePtAttr.setXYZ(
               ptIdx++,
               (topX + deckX) * 0.5,
@@ -959,6 +1021,8 @@ export class NightBridgeWorld {
     this.skyUniforms.uZenith.value.setHex(cfg.skyZenith);
     this.skyUniforms.uMid.value.setHex(cfg.skyMid);
     this.skyUniforms.uHorizon.value.setHex(cfg.skyHorizon);
+    this.waterUniforms.uHorizonColor.value.setHex(cfg.skyHorizon);
+    this.mountainUniforms.uHorizonColor.value.setHex(cfg.skyHorizon);
     this.hemiLight.color.setHex(cfg.ambient);
     this.lightPoolMat.color.setHex(cfg.lampColor);
     this.lampSpriteMat.color.setHex(cfg.lampColor);
@@ -978,17 +1042,17 @@ export class NightBridgeWorld {
 
   private applyWeatherModifiers(): void {
     if (this.currentWeather === 'fog') {
-      this.fog.density = 0.0068;
-      this.roadMat.roughness = 0.42;
-      this.lightPoolMat.opacity = 0.52;
+      this.fog.density = 0.0058;
+      this.roadMat.roughness = 0.78;
+      this.lightPoolMat.opacity = 0.22;
     } else if (this.currentWeather === 'drizzle') {
-      this.fog.density = 0.0038;
-      this.roadMat.roughness = 0.28;
-      this.lightPoolMat.opacity = 0.56;
+      this.fog.density = 0.0034;
+      this.roadMat.roughness = 0.62;
+      this.lightPoolMat.opacity = 0.26;
     } else {
-      this.fog.density = this.currentLook === 'cold' ? 0.003 : 0.0024;
-      this.roadMat.roughness = 0.44;
-      this.lightPoolMat.opacity = 0.44;
+      this.fog.density = this.currentLook === 'cold' ? 0.0026 : 0.0021;
+      this.roadMat.roughness = 0.92;
+      this.lightPoolMat.opacity = 0.16;
     }
   }
 
