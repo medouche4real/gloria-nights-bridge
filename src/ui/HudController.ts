@@ -523,9 +523,6 @@ export class HudController {
     this.currentLang = settings.language;
     this.nickname = settings.nickname;
 
-    document.documentElement.lang = this.currentLang;
-    document.documentElement.dir = this.currentLang === 'ar' ? 'rtl' : 'ltr';
-
     const tr = I18N[this.currentLang];
     this.tabWeave.textContent = tr.weave;
     this.tabDrift.textContent = tr.drift;

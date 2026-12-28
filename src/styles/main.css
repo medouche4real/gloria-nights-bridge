@@ -614,12 +614,11 @@ body:not(.loading) #load {
   top: calc(14px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
-  width: min(50vw, 440px);
   z-index: 12;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   pointer-events: none;
   transition: opacity 0.3s ease;
 }
@@ -627,35 +626,26 @@ body:not(.loading) #load {
 .top-score-line {
   display: inline-flex;
   align-items: baseline;
-  justify-content: center;
-  gap: 12px;
-  max-width: 100%;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9);
+  gap: 10px;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.85);
 }
 
 .top-score-num {
-  flex: none;
-  min-width: 1.6ch;
-  font-size: 1.26rem;
+  font-size: 1.28rem;
   font-weight: 800;
   letter-spacing: -0.02em;
-  line-height: 1.1;
   color: #ffffff;
 }
 
 .top-score-hint {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   font-weight: 400;
-  line-height: 1.25;
-  color: rgba(226, 232, 242, 0.72);
+  color: rgba(226, 232, 242, 0.68);
   white-space: nowrap;
 }
 
 .floating-overtake {
-  font-size: 0.92rem;
+  font-size: 0.94rem;
   font-weight: 700;
   color: #ffffff;
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
@@ -663,7 +653,6 @@ body:not(.loading) #load {
   transform: translateY(4px);
   transition: opacity 0.18s ease, transform 0.18s ease;
   min-height: 1.15em;
-  text-align: center;
 }
 
 .floating-overtake.visible {
@@ -678,7 +667,7 @@ body:not(.loading) #load {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   color: rgba(255, 255, 255, 0.92);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 500;
   opacity: 0;
   transform: translateY(-4px);
@@ -771,7 +760,7 @@ body:not(.loading) #load {
 
 .chat-line strong {
   color: var(--amber);
-  margin-inline-end: 5px;
+  margin-right: 5px;
 }
 
 .chat-form input {
@@ -797,13 +786,13 @@ body:not(.loading) #load {
 #hud {
   position: fixed;
   left: 50%;
-  bottom: calc(12px + var(--safe-bottom));
+  bottom: calc(14px + var(--safe-bottom));
   transform: translateX(-50%);
   z-index: 14;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   pointer-events: none;
   transition: opacity 0.3s ease;
 }
@@ -838,41 +827,39 @@ body:not(.loading) #load {
 .hud-cluster {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.92));
+  gap: 10px;
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.88));
 }
 
 #dial {
   position: relative;
-  width: 46px;
-  height: 46px;
+  width: 52px;
+  height: 52px;
   flex: none;
 }
 
 #dial svg {
   display: block;
-  width: 46px;
-  height: 46px;
 }
 
 .dial-track {
   fill: none;
   stroke: rgba(255, 255, 255, 0.18);
-  stroke-width: 4.8;
+  stroke-width: 4.6;
   stroke-linecap: round;
 }
 
 .dial-redline {
   fill: none;
-  stroke: rgba(255, 71, 58, 0.68);
-  stroke-width: 4.8;
+  stroke: rgba(255, 71, 58, 0.65);
+  stroke-width: 4.6;
   stroke-linecap: butt;
 }
 
 .dial-arc {
   fill: none;
   stroke: #ffffff;
-  stroke-width: 5;
+  stroke-width: 4.8;
   stroke-linecap: round;
   transition: stroke 0.12s ease;
 }
@@ -908,9 +895,8 @@ body:not(.loading) #load {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.88rem;
+  font-size: 0.96rem;
   font-weight: 800;
-  line-height: 1;
   letter-spacing: -0.02em;
   color: #ffffff;
 }
@@ -923,36 +909,20 @@ body:not(.loading) #load {
   display: inline-flex;
   align-items: baseline;
   gap: 4px;
-  line-height: 0.95;
-  transform: translateY(1px);
+  line-height: 1;
 }
 
 #speedValue {
-  font-size: 2.2rem;
+  font-size: 2.35rem;
   font-weight: 800;
   letter-spacing: -0.03em;
   color: #ffffff;
 }
 
 .speed-unit {
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 500;
   color: rgba(235, 240, 248, 0.78);
-}
-
-/* Keep title stack anchored on the left cleanly even when Arabic dir="rtl" is active so it never covers the right-side G63 */
-[dir='rtl'] #intro {
-  align-items: flex-end;
-}
-
-[dir='rtl'] .langs {
-  align-self: flex-end;
-}
-
-[dir='rtl'] .intro-stack {
-  align-self: flex-end;
-  align-items: flex-start;
-  text-align: right;
 }
 
 kbd {
